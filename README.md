@@ -2,7 +2,7 @@
 
 **Grounded Solana token due diligence and a swap guard for AI agents.** Before you or your agent buys a token, Token Guard reads live CoinGecko market data and the token's mint account on Solana, then returns a verdict where every number links to the data behind it.
 
-- **Live demo:** https://raw.githack.com/Mursha3/solana-token-guard/main/web/index.html (no install, runs in the browser, served straight from this repo)
+- **Live demo:** https://mursha3.github.io/solana-token-guard/web/ (no install, runs in the browser, served straight from this repo)
 - **Demo video (90 s):** [docs/demo.mp4](docs/demo.mp4)
 - **Track:** Long Tail hackathon, AI Agents (Coingecko x Superteam)
 - **Built:** 13 to 15 Dec 2026, from scratch during the hackathon
@@ -66,7 +66,7 @@ For Claude Desktop or Cursor, add to the MCP config:
 
 ### Web app
 
-Open the [live demo](https://raw.githack.com/Mursha3/solana-token-guard/main/web/index.html), or serve `web/` locally (`npm run build:web`, then any static server). Wallet scans need an RPC that allows `getTokenAccountsByOwner` from a browser; paste a free Helius or QuickNode URL under "Own Solana RPC". It is stored only in your browser.
+Open the [live demo](https://mursha3.github.io/solana-token-guard/web/), or serve `web/` locally (`npm run build:web`, then any static server). Wallet scans need an RPC that allows `getTokenAccountsByOwner` from a browser; paste a free Helius or QuickNode URL under "Own Solana RPC". It is stored only in your browser.
 
 ## How Coingecko API is used
 
