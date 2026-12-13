@@ -99,7 +99,10 @@ async function getJson(cfg, url, opts = {}) {
 }
 
 function redact(url) {
-  return String(url).replace(/(api[_-]?key=)[^&]+/i, '$1***');
+  let host = '';
+  try { host = new URL(url).host; } catch { /* not a URL */ }
+  if (/coingecko\.com$|geckoterminal\.com$|jup\.ag$/.test(host)) return String(url).replace(/(api[_-]?key=)[^&]+/i, '$1***');
+  return publicRpcLabel(url); // RPC URLs may carry a key in the path
 }
 
 // Bidi overrides and zero-width characters are used to spoof tickers (e.g. U+202E flips "TWO" into "OWT").
@@ -110,6 +113,17 @@ export function hasSpoofChars(s) {
 export function safeText(s) {
   if (s === null || s === undefined) return s;
   return String(s).replace(SPOOF_CHARS, (c) => `[U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
+}
+
+// Private RPC URLs often carry an API key in the path or query; never print it in sources.
+export function publicRpcLabel(url) {
+  try {
+    const u = new URL(url);
+    const keyed = u.search || u.pathname.replace(/\/+$/, '').length > 1;
+    return keyed ? `${u.protocol}//${u.host}/(key hidden)` : `${u.protocol}//${u.host}`;
+  } catch {
+    return 'custom RPC';
+  }
 }
 
 const num = (v) => {
@@ -323,7 +337,7 @@ export async function inspectToken(cfg, mint, rules = {}) {
   let mintAcc = null;
   if (mintRes.status === 'fulfilled' && mintRes.value && !mintRes.value.notMint) {
     mintAcc = mintRes.value;
-    const s = facts.source('Solana RPC getAccountInfo (mint account)', `${cfg.lastRpcUrl || cfg.rpcUrl}#getAccountInfo:${mint}`);
+    const s = facts.source('Solana RPC getAccountInfo (mint account)', `${publicRpcLabel(cfg.lastRpcUrl || cfg.rpcUrl)}#getAccountInfo:${mint}`);
     facts.add('mintAuth', 'Mint authority (onchain)', mintAcc.mintAuthority || 'revoked', s);
     facts.add('freezeAuth', 'Freeze authority (onchain)', mintAcc.freezeAuthority || 'revoked', s);
     facts.add('decimals', 'Decimals', mintAcc.decimals, s);
@@ -476,7 +490,7 @@ export async function checkSwap(cfg, inputMint, outputMint, amount, opts = {}) {
 
   const [inAcc, outAcc] = await Promise.all([fetchMintAccount(cfg, inputMint), fetchMintAccount(cfg, outputMint)]);
   if (!inAcc || inAcc.notMint || !outAcc || outAcc.notMint) throw new Error('Could not read both mint accounts on Solana');
-  const rpcSrc = facts.source('Solana RPC getAccountInfo (decimals)', `${cfg.lastRpcUrl || cfg.rpcUrl}#getAccountInfo`);
+  const rpcSrc = facts.source('Solana RPC getAccountInfo (decimals)', `${publicRpcLabel(cfg.lastRpcUrl || cfg.rpcUrl)}#getAccountInfo`);
   facts.add('inDecimals', 'Input decimals', inAcc.decimals, rpcSrc);
   facts.add('outDecimals', 'Output decimals', outAcc.decimals, rpcSrc);
 

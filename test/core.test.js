@@ -1,7 +1,7 @@
 // Offline tests: all network calls are served by a fake fetch.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasSpoofChars, safeText, makeConfig, inspectToken, checkSwap, scoutNewPools, runChecks, verdictOf, Facts, isMint, SOL_MINT, DEFAULT_RULES } from '../src/core.js';
+import { publicRpcLabel, hasSpoofChars, safeText, makeConfig, inspectToken, checkSwap, scoutNewPools, runChecks, verdictOf, Facts, isMint, SOL_MINT, DEFAULT_RULES } from '../src/core.js';
 
 const MINT = 'Dd9S6SrrYYx3RrKisakFoeiJkgXDmQMRp9RmNJ3Ppump';
 const OUT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
@@ -152,4 +152,10 @@ test('ticker spoofing with a right-to-left override is caught and made visible',
   assert.match(spoofed.reasons[0], /spoofing/);
   assert.equal(spoofed.pool, '[U+202E]OWT / SOL');
   assert.ok(r.dropped.filter((d) => d.pool === 'BRUME / SOL').every((d) => d.reasons.some((x) => /Copycat: 2/.test(x))));
+});
+
+test('a private RPC key never appears in a source link', () => {
+  assert.equal(publicRpcLabel('https://mainnet.helius-rpc.com/?api-key=SECRET123'), 'https://mainnet.helius-rpc.com/(key hidden)');
+  assert.equal(publicRpcLabel('https://x.solana-mainnet.quiknode.pro/SECRET456/'), 'https://x.solana-mainnet.quiknode.pro/(key hidden)');
+  assert.equal(publicRpcLabel('https://api.mainnet-beta.solana.com'), 'https://api.mainnet-beta.solana.com');
 });
