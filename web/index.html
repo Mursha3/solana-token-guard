@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Token Guard: grounded Solana token checks</title>
+<meta name="description" content="Check a Solana token or a swap quote before you (or your AI agent) trade. Every figure links to CoinGecko or Solana data." />
+<style>
+  :root { --bg:#0b0f17; --card:#121826; --line:#223047; --text:#e6edf7; --mute:#8ea0bb; --pass:#2fbf71; --warn:#f2b233; --fail:#ff5c5c; --acc:#8b7bff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:28px 20px 8px; max-width:980px; margin:0 auto; }
+  h1 { margin:0; font-size:28px; letter-spacing:-.02em; }
+  h1 span { color:var(--acc); }
+  .sub { color:var(--mute); margin:6px 0 0; }
+  main { max-width:980px; margin:0 auto; padding:12px 20px 40px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+  .tabs button { background:transparent; color:var(--mute); border:1px solid var(--line); }
+  .tabs button.on { color:var(--text); border-color:var(--acc); background:#1a1f35; }
+  label { display:block; color:var(--mute); font-size:13px; margin:8px 0 4px; }
+  input, select { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#0d1320; color:var(--text); font:inherit; }
+  .row { display:grid; grid-template-columns: 2fr 2fr 1fr auto; gap:8px; align-items:end; }
+  .row1 { display:grid; grid-template-columns: 1fr auto; gap:8px; align-items:end; }
+  button { padding:10px 16px; border-radius:10px; border:0; background:var(--acc); color:#fff; font:600 14px system-ui; cursor:pointer; white-space:nowrap; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  button:disabled { opacity:.5; cursor:wait; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chip { font-size:12px; padding:4px 8px; border-radius:999px; border:1px solid var(--line); color:var(--mute); cursor:pointer; }
+  .verdict { display:inline-block; font-weight:700; padding:4px 10px; border-radius:8px; }
+  .v-high-risk, .v-block { background:#3a1518; color:var(--fail); }
+  .v-caution, .v-warn { background:#3a2c10; color:var(--warn); }
+  .v-lower-risk, .v-ok { background:#10301f; color:var(--pass); }
+  .checks { list-style:none; padding:0; margin:12px 0; display:grid; gap:6px; }
+  .checks li { display:grid; grid-template-columns: 54px 1fr; gap:8px; align-items:start; }
+  .st { font:700 11px ui-monospace, monospace; padding:2px 6px; border-radius:6px; text-align:center; }
+  .st.pass { color:var(--pass); background:#10301f; } .st.warn { color:var(--warn); background:#3a2c10; }
+  .st.fail { color:var(--fail); background:#3a1518; } .st.unknown { color:var(--mute); background:#1a2233; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td { padding:6px 4px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td:first-child { color:var(--mute); width:45%; }
+  sup a, a { color:#9fb4ff; text-decoration:none; }
+  .src { font-size:12px; color:var(--mute); word-break:break-all; }
+  .src li { margin:2px 0; }
+  .muted { color:var(--mute); font-size:13px; }
+  .err { color:var(--fail); }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  .holding { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  footer { max-width:980px; margin:0 auto; padding:0 20px 30px; color:var(--mute); font-size:12px; }
+  pre { white-space:pre-wrap; font-size:12px; color:var(--mute); }
+  @media (max-width: 760px) { .row, .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Token <span>Guard</span></h1>
+  <p class="sub">Check a Solana token or a swap quote before you, or your AI agent, trade. Every figure links to the data behind it.</p>
+</header>
+<main>
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="inspect">Inspect token</button>
+      <button data-tab="swap">Check a swap</button>
+      <button data-tab="wallet">Scan a wallet</button>
+      <button data-tab="scout">New pool scout</button>
+    </div>
+
+    <section id="tab-inspect">
+      <div class="row1">
+        <div><label for="mint">Token mint address</label><input id="mint" placeholder="e.g. JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" spellcheck="false" /></div>
+        <button id="go-inspect">Inspect</button>
+      </div>
+      <div class="chips" id="examples"></div>
+    </section>
+
+    <section id="tab-swap" hidden>
+      <div class="row">
+        <div><label for="in">Sell (mint or SOL / USDC)</label><input id="in" value="SOL" spellcheck="false" /></div>
+        <div><label for="out">Buy (mint or SOL / USDC)</label><input id="out" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" spellcheck="false" /></div>
+        <div><label for="amt">Amount</label><input id="amt" type="number" value="0.5" min="0" step="any" /></div>
+        <button id="go-swap">Check</button>
+      </div>
+      <p class="muted">Compares a live Jupiter quote with CoinGecko market prices. Block when the quote is more than <input id="maxdev" type="number" value="2" step="0.5" style="width:60px;padding:2px 6px"/> % worse than market.</p>
+    </section>
+
+    <section id="tab-wallet" hidden>
+      <div class="row1">
+        <div><label for="owner">Wallet address</label><input id="owner" placeholder="Paste any Solana wallet, or connect Phantom (read-only)" spellcheck="false" /></div>
+        <div style="display:flex;gap:8px"><button class="ghost" id="connect">Connect Phantom</button><button id="go-wallet">Scan</button></div>
+      </div>
+      <p class="muted">Read-only: Token Guard only reads your public address. It never asks you to sign anything.</p>
+      <details><summary class="muted">Own Solana RPC (optional, needed for wallet scans on free public nodes)</summary>
+        <div class="row1"><input id="rpc" placeholder="https://mainnet.helius-rpc.com/?api-key=..." spellcheck="false" /><button class="ghost" id="save-rpc">Save in this browser</button></div>
+      </details>
+    </section>
+
+    <section id="tab-scout" hidden>
+      <div class="row1">
+        <p class="muted" style="margin:8px 0">Screens the newest Solana pools from CoinGecko onchain data and drops thin liquidity, live mint or freeze authority and honeypots.</p>
+        <button id="go-scout">Scan new pools</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="out-area"></div>
+</main>
+<footer>
+  Market and onchain data provided by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a> (onchain endpoints via <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a>). Mint and freeze authority read from Solana mainnet. Quotes from Jupiter.
+  Not financial advice: a checklist of verifiable facts. Open source: <a id="repo" href="https://github.com/Mursha3/solana-token-guard" target="_blank" rel="noopener">GitHub</a>.
+</footer>
+
+<script type="module">
+import { makeConfig, inspectToken, checkSwap, scoutNewPools, fetchMintAccount, rpc, isMint, SOL_MINT, USDC_MINT, fmtUsd } from './core.js';
+
+const savedRpc = localStorage.getItem('tg_rpc') || '';
+const cfg = makeConfig(savedRpc ? { SOLANA_RPC_URL: savedRpc } : {});
+const $ = (id) => document.getElementById(id);
+const out = $('out-area');
+const alias = (m) => ({ SOL: SOL_MINT, USDC: USDC_MINT }[String(m).trim().toUpperCase()] || String(m).trim());
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+const EXAMPLES = [
+  ['JUP', 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'],
+  ['BONK', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'],
+  ['USDC', USDC_MINT],
+  ['JTO', 'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL'],
+];
+$('examples').innerHTML = EXAMPLES.map(([s, m]) => `<span class="chip" data-m="${m}">${s}</span>`).join('');
+$('examples').onclick = (e) => { const m = e.target.dataset.m; if (m) { $('mint').value = m; runInspect(); } };
+
+document.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  ['inspect', 'swap', 'wallet', 'scout'].forEach((t) => ($('tab-' + t).hidden = t !== b.dataset.tab));
+}));
+
+function busy(btn, on) { btn.disabled = on; btn.dataset.label ??= btn.textContent; btn.textContent = on ? 'Working...' : btn.dataset.label; }
+const sup = (n, sources) => `<sup><a href="${esc(sources[n - 1]?.url)}" target="_blank" rel="noopener" title="${esc(sources[n - 1]?.name)}">[${n}]</a></sup>`;
+const sourcesList = (sources) => `<ol class="src">${sources.map((s) => `<li>${esc(s.name)}: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></li>`).join('')}</ol>`;
+
+function renderReport(r) {
+  const t = r.token;
+  const checks = r.checks.map((c) => {
+    const refs = [...new Set(c.evidence.map((id) => r.facts.find((f) => f.id === id)?.ref).filter(Boolean))];
+    return `<li><span class="st ${c.status}">${c.status.toUpperCase()}</span><span><b>${esc(c.title)}</b>: ${esc(c.detail)} ${refs.map((n) => sup(n, r.sources)).join('')}</span></li>`;
+  }).join('');
+  const rows = r.facts.map((f) => `<tr><td>${esc(f.label)}</td><td>${esc(f.display)} ${sup(f.ref, r.sources)}</td></tr>`).join('');
+  return `<div class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+      <h2 style="margin:0">${esc(t.name || 'Unknown token')} <span class="muted">${esc(t.symbol || '')}</span></h2>
+      <span class="verdict v-${r.verdict.level}">${r.verdict.label}</span>
+    </div>
+    <p class="muted" style="word-break:break-all">${esc(t.mint)} · <a href="https://solscan.io/token/${t.mint}" target="_blank" rel="noopener">Solscan</a> · <a href="https://www.geckoterminal.com/solana/tokens/${t.mint}" target="_blank" rel="noopener">GeckoTerminal</a>${t.coingeckoId ? ` · <a href="https://www.coingecko.com/en/coins/${esc(t.coingeckoId)}" target="_blank" rel="noopener">CoinGecko</a>` : ''}</p>
+    <ul class="checks">${checks}</ul>
+    <div class="grid2"><div><table>${rows}</table></div><div><b>Sources</b>${sourcesList(r.sources)}${r.notes.length ? `<p class="err">${r.notes.map(esc).join('<br>')}</p>` : ''}
+    <details><summary class="muted">Memo (Markdown, for agents)</summary><pre>${esc(r.memo)}</pre></details></div></div>
+  </div>`;
+}
+
+async function runInspect() {
+  const btn = $('go-inspect');
+  const m = alias($('mint').value);
+  if (!isMint(m)) { out.innerHTML = `<div class="card err">Paste a Solana token mint address.</div>`; return; }
+  busy(btn, true); out.innerHTML = `<div class="card muted">Reading CoinGecko and Solana...</div>`;
+  try { out.innerHTML = renderReport(await inspectToken(cfg, m)); history.replaceState(null, '', `#${m}`); }
+  catch (e) { out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  finally { busy(btn, false); }
+}
+$('go-inspect').onclick = runInspect;
+$('mint').onkeydown = (e) => { if (e.key === 'Enter') runInspect(); };
+
+$('go-swap').onclick = async () => {
+  const btn = $('go-swap'); busy(btn, true);
+  out.innerHTML = `<div class="card muted">Fetching quote and market prices...</div>`;
+  try {
+    const r = await checkSwap(cfg, alias($('in').value), alias($('out').value), $('amt').value, { maxDeviationPct: Number($('maxdev').value) || 2 });
+    const rows = r.facts.map((f) => `<tr><td>${esc(f.label)}</td><td>${esc(f.display)} ${sup(f.ref, r.sources)}</td></tr>`).join('');
+    out.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Swap check</h2><span class="verdict v-${r.verdict}">${r.verdict.toUpperCase()}</span></div>
+      <ul>${r.reasons.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="grid2"><table>${rows}</table><div><b>Sources</b>${sourcesList(r.sources)}</div></div></div>`;
+  } catch (e) { out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  finally { busy(btn, false); }
+};
+
+$('rpc').value = savedRpc;
+$('save-rpc').onclick = () => { localStorage.setItem('tg_rpc', $('rpc').value.trim()); location.reload(); };
+
+$('connect').onclick = async () => {
+  const p = window.phantom?.solana || window.solana;
+  if (!p?.isPhantom) { out.innerHTML = `<div class="card muted">Phantom not found. <a href="https://phantom.com" target="_blank" rel="noopener">Install Phantom</a> or paste a wallet address.</div>`; return; }
+  try { const r = await p.connect(); $('owner').value = r.publicKey.toString(); $('go-wallet').click(); }
+  catch (e) { out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+};
+
+$('go-wallet').onclick = async () => {
+  const btn = $('go-wallet'); const owner = $('owner').value.trim();
+  if (!isMint(owner)) { out.innerHTML = `<div class="card err">Paste a Solana wallet address.</div>`; return; }
+  busy(btn, true); out.innerHTML = `<div class="card muted">Reading token accounts on Solana...</div>`;
+  try {
+    const programs = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'];
+    const holdings = [];
+    for (const programId of programs) {
+      const res = await rpc(cfg, 'getTokenAccountsByOwner', [owner, { programId }, { encoding: 'jsonParsed' }]);
+      for (const a of res.value) {
+        const info = a.account.data.parsed.info;
+        if (Number(info.tokenAmount.uiAmount) > 0) holdings.push({ mint: info.mint, amount: info.tokenAmount.uiAmountString });
+      }
+    }
+    if (!holdings.length) { out.innerHTML = `<div class="card muted">No SPL tokens with a balance in this wallet (Solana RPC getTokenAccountsByOwner).</div>`; return; }
+    out.innerHTML = `<div class="card"><h2 style="margin-top:0">${holdings.length} token(s) held</h2><p class="muted">Source: Solana RPC getTokenAccountsByOwner. Click a token to inspect it.</p>
+      ${holdings.map((h) => `<div class="holding"><span style="word-break:break-all">${esc(h.mint)}</span><span>${esc(h.amount)} <button class="ghost" data-m="${esc(h.mint)}" style="padding:4px 10px">Inspect</button></span></div>`).join('')}</div>`;
+    out.querySelectorAll('button[data-m]').forEach((b) => (b.onclick = () => { $('mint').value = b.dataset.m; document.querySelector('[data-tab=inspect]').click(); runInspect(); }));
+  } catch (e) { out.innerHTML = `<div class="card err">${esc(e.message)}. Free public RPC nodes often refuse wallet scans: add your own RPC URL above (a free Helius or QuickNode key works).</div>`; }
+  finally { busy(btn, false); }
+};
+
+$('go-scout').onclick = async () => {
+  const btn = $('go-scout'); busy(btn, true);
+  out.innerHTML = `<div class="card muted">Screening the newest pools...</div>`;
+  try {
+    const r = await scoutNewPools(cfg, { limit: 5 });
+    const cand = r.candidates.map((c) => `<li><b>${esc(c.report.token.symbol)}</b> (${esc(c.pool)}) <span class="verdict v-${c.report.verdict.level}">${c.verdict}</span> <a href="#" data-m="${esc(c.mint)}">inspect</a><br><span class="muted">${c.reasons.map(esc).join(' · ') || 'all checks passed'}</span></li>`).join('');
+    const drop = r.dropped.filter((d) => !d.deferred).map((d) => `<li>${esc(d.pool || d.mint)}: <span class="muted">${d.reasons.map(esc).join('; ')}</span></li>`).join('');
+    out.innerHTML = `<div class="card"><h2 style="margin-top:0">${r.scanned} new pools scanned</h2>
+      <h3>Passed hard rules (${r.candidates.length})</h3><ul>${cand || '<li class="muted">None this time. Most new pools are tiny.</li>'}</ul>
+      <h3>Dropped</h3><ul>${drop}</ul><p class="src">Source: <a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a></p></div>`;
+    out.querySelectorAll('a[data-m]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); $('mint').value = a.dataset.m; document.querySelector('[data-tab=inspect]').click(); runInspect(); }));
+  } catch (e) { out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+  finally { busy(btn, false); }
+};
+
+const hash = location.hash.slice(1);
+if (isMint(hash)) { $('mint').value = hash; runInspect(); }
+</script>
+</body>
+</html>
