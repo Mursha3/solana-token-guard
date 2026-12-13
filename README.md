@@ -3,7 +3,7 @@
 **Grounded Solana token due diligence and a swap guard for AI agents.** Before you or your agent buys a token, Token Guard reads live CoinGecko market data and the token's mint account on Solana, then returns a verdict where every number links to the data behind it.
 
 - **Live demo:** https://mursha3.github.io/solana-token-guard/web/ (no install, runs in the browser, served straight from this repo)
-- **Demo video (90 s):** [docs/demo.mp4](docs/demo.mp4)
+- **Demo video (90 s):** [YouTube](https://youtu.be/35Ypswx4E0U) (also in the repo: [docs/demo.mp4](docs/demo.mp4))
 - **Track:** Long Tail hackathon, AI Agents (Coingecko x Superteam)
 - **Built:** 13 to 15 Dec 2026, from scratch during the hackathon
 
