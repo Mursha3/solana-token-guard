@@ -228,8 +228,18 @@ $('go-scout').onclick = async () => {
   finally { busy(btn, false); }
 };
 
-const hash = location.hash.slice(1);
+// Shareable links: #<mint>, #swap=SOL,JUP,1 and #scout
+const hash = decodeURIComponent(location.hash.slice(1));
+const openTab = (t) => document.querySelector(`[data-tab=${t}]`).click();
 if (isMint(hash)) { $('mint').value = hash; runInspect(); }
+else if (hash.startsWith('swap=')) {
+  const [i, o, a] = hash.slice(5).split(',');
+  openTab('swap');
+  if (i) $('in').value = i;
+  if (o) $('out').value = o;
+  if (a) $('amt').value = a;
+  $('go-swap').click();
+} else if (hash === 'scout') { openTab('scout'); $('go-scout').click(); }
 </script>
 </body>
 </html>

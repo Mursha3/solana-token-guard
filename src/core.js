@@ -296,9 +296,12 @@ export async function inspectToken(cfg, mint, rules = {}) {
     facts.add('price', 'Price', num(a.price_usd), s, fmtUsd);
     facts.add('fdv', 'Fully diluted value', num(a.fdv_usd), s, fmtUsd);
     if (num(a.market_cap_usd) !== null) facts.add('mcap', 'Market cap', num(a.market_cap_usd), s, fmtUsd);
-    facts.add('liquidity', 'Liquidity (all pools)', num(a.total_reserve_in_usd), s, fmtUsd);
-    facts.add('vol24', 'Volume 24h', num(a.volume_usd?.h24), s, fmtUsd);
     const pools = (tokRes.value.json?.included || []).filter((x) => x.type === 'pool');
+    const poolReserves = pools.map((p) => num(p.attributes?.reserve_in_usd)).filter((x) => x !== null);
+    if (num(a.total_reserve_in_usd) !== null) facts.add('liquidity', 'Liquidity (all pools)', num(a.total_reserve_in_usd), s, fmtUsd);
+    else if (poolReserves.length) facts.add('liquidity', 'Liquidity (sum of top pools)', poolReserves.reduce((x, y) => x + y, 0), s, fmtUsd);
+    else facts.add('liquidity', 'Liquidity (all pools)', null, s, fmtUsd);
+    facts.add('vol24', 'Volume 24h', num(a.volume_usd?.h24), s, fmtUsd);
     if (pools.length) {
       const top = pools[0].attributes || {};
       facts.add('topPool', 'Top pool', `${top.name} (${fmtUsd(num(top.reserve_in_usd))})`, s);

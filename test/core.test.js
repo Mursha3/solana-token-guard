@@ -159,3 +159,26 @@ test('a private RPC key never appears in a source link', () => {
   assert.equal(publicRpcLabel('https://x.solana-mainnet.quiknode.pro/SECRET456/'), 'https://x.solana-mainnet.quiknode.pro/(key hidden)');
   assert.equal(publicRpcLabel('https://api.mainnet-beta.solana.com'), 'https://api.mainnet-beta.solana.com');
 });
+
+test('missing token-level liquidity falls back to the sum of its pools, so a thin brand-new token still fails', async () => {
+  const cfg = makeConfig({
+    fetchImpl: fakeFetch([
+      ['/info', { data: { attributes: { gt_score: 21 } } }],
+      [`/tokens/${MINT}?include=top_pools`, {
+        data: { attributes: { name: 'New', symbol: 'NEW', price_usd: '0.000001', fdv_usd: '1600', total_reserve_in_usd: null } },
+        included: [
+          { type: 'pool', attributes: { name: 'NEW / SOL', reserve_in_usd: '1000', pool_created_at: new Date().toISOString() } },
+          { type: 'pool', attributes: { name: 'NEW / USDC', reserve_in_usd: '300' } },
+        ],
+      }],
+      [(u, b) => b && b.method === 'getAccountInfo', mintAccount(null, null)],
+    ]),
+  });
+  cfg.retries = 0;
+  const r = await inspectToken(cfg, MINT);
+  const liq = r.facts.find((f) => f.id === 'liquidity');
+  assert.equal(liq.value, 1300);
+  assert.equal(liq.label, 'Liquidity (sum of top pools)');
+  assert.equal(r.checks.find((c) => c.id === 'liq').status, 'fail');
+  assert.equal(r.verdict.label, 'HIGH RISK');
+});
