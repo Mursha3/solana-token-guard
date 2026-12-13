@@ -75,8 +75,8 @@
 
     <section id="tab-swap" hidden>
       <div class="row">
-        <div><label for="in">Sell (mint or SOL / USDC)</label><input id="in" value="SOL" spellcheck="false" /></div>
-        <div><label for="out">Buy (mint or SOL / USDC)</label><input id="out" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" spellcheck="false" /></div>
+        <div><label for="in">Sell (mint, or SOL / USDC / JUP / BONK / JTO)</label><input id="in" value="SOL" spellcheck="false" /></div>
+        <div><label for="out">Buy (mint, or SOL / USDC / JUP / BONK / JTO)</label><input id="out" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" spellcheck="false" /></div>
         <div><label for="amt">Amount</label><input id="amt" type="number" value="0.5" min="0" step="any" /></div>
         <button id="go-swap">Check</button>
       </div>
@@ -96,7 +96,7 @@
 
     <section id="tab-scout" hidden>
       <div class="row1">
-        <p class="muted" style="margin:8px 0">Screens the newest Solana pools from CoinGecko onchain data and drops thin liquidity, live mint or freeze authority and honeypots.</p>
+        <p class="muted" style="margin:8px 0">Screens the newest Solana pools from CoinGecko onchain data and drops thin liquidity, live mint or freeze authority, honeypots and spoofed tickers. Copycat tickers are flagged.</p>
         <button id="go-scout">Scan new pools</button>
       </div>
     </section>
@@ -116,7 +116,8 @@ const savedRpc = localStorage.getItem('tg_rpc') || '';
 const cfg = makeConfig(savedRpc ? { SOLANA_RPC_URL: savedRpc } : {});
 const $ = (id) => document.getElementById(id);
 const out = $('out-area');
-const alias = (m) => ({ SOL: SOL_MINT, USDC: USDC_MINT }[String(m).trim().toUpperCase()] || String(m).trim());
+const KNOWN = { SOL: SOL_MINT, USDC: USDC_MINT, JUP: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', BONK: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', JTO: 'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL' };
+const alias = (m) => KNOWN[String(m).trim().toUpperCase()] || String(m).trim();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
 const EXAMPLES = [
